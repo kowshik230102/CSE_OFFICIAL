@@ -1043,6 +1043,28 @@ function ensureFullCurriculum() {
             c.syllabusOutline || null
           );
         }
+
+        const activeCourseId = existing ? existing.id : (courseId || `c-${semId}-${c.courseCode.toLowerCase().replace(/[^a-z0-9]/g, '')}`);
+        if (Array.isArray(c.outlineEntries) && c.outlineEntries.length > 0) {
+          const hasOutlines = db.prepare('SELECT COUNT(*) as count FROM course_outline_entries WHERE course_id = ?').get(activeCourseId);
+          if (hasOutlines && hasOutlines.count === 0) {
+            const insOutline = db.prepare(`
+              INSERT INTO course_outline_entries (id, course_id, sequence_no, co_code, topic, theory_contact_hours, lab_contact_hours)
+              VALUES (?, ?, ?, ?, ?, ?, ?)
+            `);
+            for (const entry of c.outlineEntries) {
+              insOutline.run(
+                'coe-' + crypto.randomUUID(),
+                activeCourseId,
+                entry.sequenceNo,
+                entry.coCode,
+                entry.topic,
+                entry.theoryContactHours || 0,
+                entry.labContactHours || 0
+              );
+            }
+          }
+        }
       }
 
       // 2b. Clean up any obsolete non-curriculum courses in this session's semesters

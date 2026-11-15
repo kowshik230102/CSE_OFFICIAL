@@ -23,6 +23,8 @@ import {
   Trash2
 } from 'lucide-react';
 import CourseOutlineModal from './course/CourseOutlineModal';
+import { exportSyllabusToWord, printSyllabusPDF } from '../utils/syllabusExport';
+import { Printer, FileDown } from 'lucide-react';
 
 export function CourseInfoView({ user, onBackToDashboard }) {
   const [curriculumData, setCurriculumData] = useState({ semesters: [], total_courses: 0, total_credits: 0 });
@@ -34,6 +36,9 @@ export function CourseInfoView({ user, onBackToDashboard }) {
   const [activeTermFilter, setActiveTermFilter] = useState('ALL');
   const [typeFilter, setTypeFilter] = useState('ALL'); // 'ALL' | 'Theory' | 'Sessional' | 'Viva' | 'Elective'
   const [copiedCode, setCopiedCode] = useState(null);
+  const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false);
+  const [downloadScope, setDownloadScope] = useState('ALL');
+  const [downloadFormat, setDownloadFormat] = useState('word');
 
   // Course Information is central master data and is editable by Admin only.
   const isFacultyOrAdmin = user?.role === 'ADMIN';
@@ -365,13 +370,98 @@ export function CourseInfoView({ user, onBackToDashboard }) {
             >
               <RefreshCw size={14} className={loading ? 'spin' : ''} /> Refresh Catalog
             </button>
+
+            {/* SYLLABUS DOWNLOAD BUTTONS */}
+            <button
+              onClick={() => setIsDownloadModalOpen(true)}
+              style={{
+                background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
+                color: '#ffffff',
+                border: '1px solid rgba(255, 255, 255, 0.35)',
+                padding: '0.5rem 1.15rem',
+                borderRadius: '10px',
+                fontSize: '0.82rem',
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                boxShadow: '0 4px 14px rgba(37, 99, 235, 0.4)'
+              }}
+            >
+              <Download size={15} /> 📥 Download Syllabus (Full / Semester)
+            </button>
+
+            <button
+              onClick={() => exportSyllabusToWord({ semesters: curriculumData.semesters, isFull: true })}
+              title="One-click download of the complete 4-year undergraduate syllabus in Word (.doc) format"
+              style={{
+                background: 'rgba(255, 255, 255, 0.15)',
+                color: '#ffffff',
+                border: '1px solid rgba(255, 255, 255, 0.25)',
+                padding: '0.5rem 0.95rem',
+                borderRadius: '10px',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                backdropFilter: 'blur(8px)'
+              }}
+            >
+              <FileText size={14} /> Full Syllabus (.doc)
+            </button>
+
+            <button
+              onClick={() => printSyllabusPDF({ semesters: curriculumData.semesters, isFull: true })}
+              title="Open clean printable view of full 165.0 credit curriculum with university letterhead"
+              style={{
+                background: 'rgba(255, 255, 255, 0.15)',
+                color: '#ffffff',
+                border: '1px solid rgba(255, 255, 255, 0.25)',
+                padding: '0.5rem 0.95rem',
+                borderRadius: '10px',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                backdropFilter: 'blur(8px)'
+              }}
+            >
+              <Printer size={14} /> Full Syllabus (PDF)
+            </button>
+
+            {activeTermFilter !== 'ALL' && (
+              <button
+                onClick={() => exportSyllabusToWord({ semesters: curriculumData.semesters, isFull: false, targetTermCode: activeTermFilter })}
+                title={`Download ${activeTermFilter} syllabus in Word (.doc)`}
+                style={{
+                  background: 'rgba(59, 130, 246, 0.35)',
+                  color: '#ffffff',
+                  border: '1px solid rgba(147, 197, 253, 0.5)',
+                  padding: '0.5rem 0.95rem',
+                  borderRadius: '10px',
+                  fontSize: '0.82rem',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem'
+                }}
+              >
+                <FileDown size={14} /> Download {activeTermFilter} (.doc)
+              </button>
+            )}
           </div>
         </div>
 
         {/* Hero Statistics Widgets */}
         <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap', alignSelf: 'flex-start' }}>
           <div className="hero-stat-widget">
-            <div className="hero-stat-val">92</div>
+            <div className="hero-stat-val">{curriculumData.total_courses || 84}</div>
             <div className="hero-stat-lbl">Total Courses</div>
           </div>
           <div className="hero-stat-widget">
@@ -379,11 +469,11 @@ export function CourseInfoView({ user, onBackToDashboard }) {
             <div className="hero-stat-lbl">Semesters</div>
           </div>
           <div className="hero-stat-widget">
-            <div className="hero-stat-val">164.75</div>
+            <div className="hero-stat-val">165.0</div>
             <div className="hero-stat-lbl">Total Credits</div>
           </div>
           <div className="hero-stat-widget">
-            <div className="hero-stat-val">14</div>
+            <div className="hero-stat-val">8</div>
             <div className="hero-stat-lbl">Electives</div>
           </div>
         </div>
@@ -641,32 +731,76 @@ export function CourseInfoView({ user, onBackToDashboard }) {
                   </div>
                 </div>
 
-                {isFacultyOrAdmin && (
+                <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
                   <button
                     type="button"
-                    onClick={() => {
-                      setCourseForm(prev => ({ ...prev, semesterId: sem.semester_id || sem.id }));
-                      setIsAddModalOpen(true);
-                      setAddFeedback(null);
-                    }}
+                    onClick={() => exportSyllabusToWord({ semesters: curriculumData.semesters, isFull: false, targetTermCode: sem.term_code })}
+                    title={`Download official ${sem.term_code} Syllabus (.doc)`}
                     style={{
                       background: '#eff6ff',
-                      color: '#1d4ed8',
+                      color: '#1e40af',
                       border: '1px solid #bfdbfe',
-                      padding: '0.45rem 0.95rem',
+                      padding: '0.42rem 0.75rem',
                       borderRadius: '8px',
-                      fontSize: '0.8rem',
+                      fontSize: '0.78rem',
                       fontWeight: 700,
                       cursor: 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '0.35rem',
-                      transition: 'background 0.2s'
+                      gap: '0.35rem'
                     }}
                   >
-                    <PlusCircle size={15} /> Add Course to {sem.term_code}
+                    <Download size={13} /> {sem.term_code} (.doc)
                   </button>
-                )}
+
+                  <button
+                    type="button"
+                    onClick={() => printSyllabusPDF({ semesters: curriculumData.semesters, isFull: false, targetTermCode: sem.term_code })}
+                    title={`Print or Save ${sem.term_code} Syllabus as PDF`}
+                    style={{
+                      background: '#f0fdf4',
+                      color: '#166534',
+                      border: '1px solid #bbf7d0',
+                      padding: '0.42rem 0.75rem',
+                      borderRadius: '8px',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem'
+                    }}
+                  >
+                    <Printer size={13} /> PDF
+                  </button>
+
+                  {isFacultyOrAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCourseForm(prev => ({ ...prev, semesterId: sem.semester_id || sem.id }));
+                        setIsAddModalOpen(true);
+                        setAddFeedback(null);
+                      }}
+                      style={{
+                        background: '#f8fafc',
+                        color: '#1d4ed8',
+                        border: '1px solid #cbd5e1',
+                        padding: '0.42rem 0.85rem',
+                        borderRadius: '8px',
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                        transition: 'background 0.2s'
+                      }}
+                    >
+                      <PlusCircle size={14} /> Add Course
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Course Cards Grid */}
@@ -803,36 +937,43 @@ export function CourseInfoView({ user, onBackToDashboard }) {
                         {c.syllabus_outline || 'Comprehensive course syllabus outline, laboratory benchmarks, and evaluation criteria.'}
                       </div>
 
-                      {/* Structured Course Content */}
+                      {/* Structured Course Content & CO Badges */}
                       <div style={{
+                        background: '#ffffff',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '8px',
+                        padding: '0.65rem 0.75rem',
                         display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '0.55rem',
-                        flexWrap: 'wrap'
+                        flexDirection: 'column',
+                        gap: '0.45rem'
                       }}>
-                        <span style={{
-                          fontSize: '0.72rem',
-                          fontWeight: 700,
-                          color: outlineEntries.length ? '#047857' : '#64748b',
-                          background: outlineEntries.length ? '#ecfdf5' : '#f1f5f9',
-                          border: `1px solid ${outlineEntries.length ? '#a7f3d0' : '#e2e8f0'}`,
-                          borderRadius: '999px',
-                          padding: '0.28rem 0.5rem'
-                        }}>
-                          {outlineEntries.length
-                            ? `${outlineEntries.length} CO item${outlineEntries.length === 1 ? '' : 's'} · ${outlineTotals.theory}T / ${outlineTotals.lab}L hrs`
-                            : 'Course content not added'}
-                        </span>
-                        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+                          <span style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            color: outlineEntries.length ? '#047857' : '#64748b',
+                            background: outlineEntries.length ? '#ecfdf5' : '#f1f5f9',
+                            border: `1px solid ${outlineEntries.length ? '#a7f3d0' : '#e2e8f0'}`,
+                            borderRadius: '999px',
+                            padding: '0.22rem 0.55rem',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem'
+                          }}>
+                            <Layers size={12} />
+                            {outlineEntries.length
+                              ? `${outlineEntries.length} Course Outcomes (CO) · ${outlineTotals.theory}T / ${outlineTotals.lab}L hrs`
+                              : 'Course content not added'}
+                          </span>
+
                           <button
                             type="button"
                             onClick={() => setOutlineSelection({ course: c, semesterName: sem.semester_name })}
                             style={{
-                              background: isFacultyOrAdmin ? '#eff6ff' : '#ffffff',
+                              background: isFacultyOrAdmin ? '#eff6ff' : '#f8fafc',
                               color: '#1d4ed8',
                               border: '1px solid #bfdbfe',
-                              padding: '0.38rem 0.58rem',
+                              padding: '0.35rem 0.65rem',
                               borderRadius: '7px',
                               fontSize: '0.72rem',
                               fontWeight: 800,
@@ -842,9 +983,35 @@ export function CourseInfoView({ user, onBackToDashboard }) {
                               gap: '0.3rem'
                             }}
                           >
-                            {isFacultyOrAdmin ? <Pencil size={13} /> : <FileText size={13} />}
-                            {isFacultyOrAdmin ? 'Edit Content' : 'View Content'}
+                            {isFacultyOrAdmin ? <Pencil size={12} /> : <FileText size={12} />}
+                            {isFacultyOrAdmin ? 'Edit CO Content' : 'View CO Content'}
                           </button>
+                        </div>
+
+                        {outlineEntries.length > 0 && (
+                          <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.1rem' }}>
+                            {outlineEntries.map((entry, eIdx) => (
+                              <span
+                                key={entry.id || eIdx}
+                                title={entry.topic}
+                                style={{
+                                  fontSize: '0.68rem',
+                                  fontWeight: 700,
+                                  padding: '0.12rem 0.45rem',
+                                  borderRadius: '5px',
+                                  background: '#eff6ff',
+                                  color: '#1e40af',
+                                  border: '1px solid #dbeafe',
+                                  cursor: 'default'
+                                }}
+                              >
+                                {entry.co_code || entry.coCode || `CO ${eIdx + 1}`}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                           {isFacultyOrAdmin && isCustomCourse && (
                             <button
                               type="button"
@@ -867,7 +1034,6 @@ export function CourseInfoView({ user, onBackToDashboard }) {
                             </button>
                           )}
                         </div>
-                      </div>
 
                       {/* Footer: Designated Faculty */}
                       <div style={{
@@ -1066,6 +1232,175 @@ export function CourseInfoView({ user, onBackToDashboard }) {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* SYLLABUS DOWNLOAD MODAL (FULL OR SEMESTER-WISE) */}
+      {/* ========================================================= */}
+      {isDownloadModalOpen && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 10002, background: 'rgba(15, 23, 42, 0.72)',
+          backdropFilter: 'blur(5px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem'
+        }}>
+          <div role="dialog" aria-modal="true" style={{
+            background: '#ffffff', borderRadius: '18px', width: 'min(580px, 100%)', padding: '1.75rem',
+            boxShadow: '0 25px 65px rgba(15, 23, 42, 0.35)'
+          }}>
+            {/* Header */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem', marginBottom: '1.25rem' }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 800, background: '#dbeafe', color: '#1e40af', padding: '0.2rem 0.6rem', borderRadius: '6px' }}>
+                    PUST CSE Syllabus
+                  </span>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Session 2017-2018 Onwards</span>
+                </div>
+                <h3 style={{ margin: 0, color: '#0f172a', fontSize: '1.35rem', fontWeight: 800 }}>
+                  📥 Download Academic Syllabus
+                </h3>
+                <p style={{ margin: '0.25rem 0 0', color: '#64748b', fontSize: '0.85rem' }}>
+                  Official Course Specifications & Course Outcomes (CO) Breakdown
+                </p>
+              </div>
+              <button
+                onClick={() => setIsDownloadModalOpen(false)}
+                style={{ border: 'none', background: '#f1f5f9', color: '#64748b', width: '32px', height: '32px', borderRadius: '8px', cursor: 'pointer', display: 'grid', placeItems: 'center', fontSize: '1rem' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Scope Selector */}
+            <div style={{ marginBottom: '1.25rem' }}>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: '#334155', marginBottom: '0.45rem' }}>
+                1. Select Syllabus Coverage:
+              </label>
+              <select
+                value={downloadScope}
+                onChange={(e) => setDownloadScope(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '0.7rem 0.85rem',
+                  borderRadius: '10px',
+                  border: '1.5px solid #cbd5e1',
+                  fontSize: '0.88rem',
+                  fontWeight: 600,
+                  color: '#0f172a',
+                  background: '#ffffff'
+                }}
+              >
+                <option value="ALL">📚 Full Syllabus (All 8 Semesters • 165.0 Credits • 84 Courses)</option>
+                {curriculumData.semesters.map(s => (
+                  <option key={s.term_code || s.termCode} value={s.term_code || s.termCode}>
+                    📄 {s.term_code || s.termCode} - {s.semester_name || s.name} ({s.courses?.length || 0} Courses)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Format Selector */}
+            <div style={{ marginBottom: '1.5rem' }}>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: '#334155', marginBottom: '0.5rem' }}>
+                2. Select File Format:
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+                <div
+                  onClick={() => setDownloadFormat('word')}
+                  style={{
+                    border: `2px solid ${downloadFormat === 'word' ? '#2563eb' : '#e2e8f0'}`,
+                    background: downloadFormat === 'word' ? '#eff6ff' : '#f8fafc',
+                    borderRadius: '12px',
+                    padding: '1rem',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                    <FileText size={20} color={downloadFormat === 'word' ? '#2563eb' : '#64748b'} />
+                    <strong style={{ fontSize: '0.9rem', color: downloadFormat === 'word' ? '#1e40af' : '#0f172a' }}>Word Document (.doc)</strong>
+                  </div>
+                  <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b', lineHeight: 1.4 }}>
+                    Official editable document with PUST letterhead, course matrix, CO breakdown, and textbooks.
+                  </p>
+                </div>
+
+                <div
+                  onClick={() => setDownloadFormat('pdf')}
+                  style={{
+                    border: `2px solid ${downloadFormat === 'pdf' ? '#0f766e' : '#e2e8f0'}`,
+                    background: downloadFormat === 'pdf' ? '#f0fdf4' : '#f8fafc',
+                    borderRadius: '12px',
+                    padding: '1rem',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                    <Printer size={20} color={downloadFormat === 'pdf' ? '#0f766e' : '#64748b'} />
+                    <strong style={{ fontSize: '0.9rem', color: downloadFormat === 'pdf' ? '#115e59' : '#0f172a' }}>Print / Save as PDF</strong>
+                  </div>
+                  <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b', lineHeight: 1.4 }}>
+                    Clean printable layout with official university header, formatted for A4 print and PDF export.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Buttons */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', borderTop: '1px solid #e2e8f0', paddingTop: '1.15rem' }}>
+              <button
+                type="button"
+                onClick={() => setIsDownloadModalOpen(false)}
+                style={{
+                  padding: '0.62rem 1.15rem',
+                  borderRadius: '9px',
+                  border: '1px solid #cbd5e1',
+                  background: '#ffffff',
+                  color: '#475569',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (downloadFormat === 'word') {
+                    exportSyllabusToWord({
+                      semesters: curriculumData.semesters,
+                      isFull: downloadScope === 'ALL',
+                      targetTermCode: downloadScope
+                    });
+                  } else {
+                    printSyllabusPDF({
+                      semesters: curriculumData.semesters,
+                      isFull: downloadScope === 'ALL',
+                      targetTermCode: downloadScope
+                    });
+                  }
+                  setIsDownloadModalOpen(false);
+                }}
+                style={{
+                  padding: '0.62rem 1.4rem',
+                  borderRadius: '9px',
+                  border: 'none',
+                  background: downloadFormat === 'word' ? 'linear-gradient(135deg, #2563eb, #1d4ed8)' : 'linear-gradient(135deg, #0f766e, #047857)',
+                  color: '#ffffff',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
+                }}
+              >
+                <Download size={16} /> Download {downloadScope === 'ALL' ? 'Full Syllabus' : downloadScope}
+              </button>
+            </div>
           </div>
         </div>
       )}

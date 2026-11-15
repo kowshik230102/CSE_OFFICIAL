@@ -6,7 +6,8 @@ const { db } = require('../db/schema');
 const { authenticateUser, requireRoles } = require('../middleware/auth');
 const { ensureSessionWithStandardCourses, syncAllSerialSessions } = require('../utils/sessionSync');
 const { syncPustTeachersToDatabase, getSyncStatus } = require('../services/pustTeacherSync');
-const { CURRICULUM_COURSES, SEMESTERS_METADATA } = require('../db/curriculumData');
+const { CURRICULUM_COURSES, SEMESTERS_METADATA, CURRICULUM_METADATA } = require('../db/curriculumData');
+const { generateServerSyllabusHtml, generateWordBlobHtml } = require('../utils/syllabusDoc');
 
 function requireAcademicAuthority(req, res, next) {
   if (!req.user) {
@@ -493,6 +494,86 @@ router.get('/curriculum', authenticateUser, (req, res) => {
     total_courses: result.reduce((sum, s) => sum + s.courses.length, 0),
     total_credits: result.reduce((sum, s) => sum + (s.total_credits || 0), 0)
   });
+});
+
+// Download Full or Semester-wise Syllabus (Word Document .doc or Printable HTML)
+router.get('/syllabus/download', (req, res) => {
+  try {
+    const { termCode = 'ALL', format = 'doc' } = req.query;
+    const isFull = !termCode || termCode === 'ALL';
+
+    const currentSession = db.prepare('SELECT * FROM academic_sessions WHERE is_current = 1 LIMIT 1').get() ||
+      db.prepare('SELECT * FROM academic_sessions ORDER BY start_date DESC LIMIT 1').get();
+
+    const semesters = currentSession
+      ? db.prepare('SELECT * FROM semesters WHERE session_id = ? ORDER BY year ASC, semester ASC').all(currentSession.id)
+      : [];
+
+    const getOutlineEntries = db.prepare(`
+      SELECT id, sequence_no, co_code, topic, theory_contact_hours, lab_contact_hours
+      FROM course_outline_entries
+      WHERE course_id = ?
+      ORDER BY sequence_no ASC
+    `);
+
+    const formattedSemesters = (semesters.length > 0 ? semesters : SEMESTERS_METADATA).map(sem => {
+      let courses = [];
+      if (sem.id) {
+        courses = db.prepare('SELECT * FROM courses WHERE semester_id = ? ORDER BY course_code ASC').all(sem.id);
+      }
+      if (courses.length === 0) {
+        courses = CURRICULUM_COURSES.filter(c => c.termCode === (sem.term_code || sem.termCode));
+      }
+
+      const coursesWithOutline = courses.map(course => ({
+        ...course,
+        outline_entries: course.id ? getOutlineEntries.all(course.id) : (course.outlineEntries || [])
+      }));
+
+      return {
+        ...sem,
+        term_code: sem.term_code || sem.termCode,
+        semester_name: sem.semester_name || sem.name,
+        courses: coursesWithOutline,
+        total_credits: coursesWithOutline.reduce((sum, c) => sum + (c.credit_hours || c.creditHours || 0), 0)
+      };
+    });
+
+    if (format === 'json') {
+      return res.json({
+        metadata: CURRICULUM_METADATA,
+        semesters: isFull ? formattedSemesters : formattedSemesters.filter(s => s.term_code === termCode)
+      });
+    }
+
+    if (format === 'html') {
+      const html = generateServerSyllabusHtml({
+        semesters: formattedSemesters,
+        isFull,
+        targetTermCode: termCode
+      });
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.send(html);
+    }
+
+    // Default: Word .doc
+    const wordContent = generateWordBlobHtml({
+      semesters: formattedSemesters,
+      isFull,
+      targetTermCode: termCode
+    });
+
+    const fileName = isFull
+      ? 'PUST_CSE_Full_Curriculum_Syllabus.doc'
+      : `PUST_CSE_Syllabus_${termCode}.doc`;
+
+    res.setHeader('Content-Type', 'application/msword; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    return res.send('﻿' + wordContent);
+  } catch (err) {
+    console.error('Syllabus download error:', err);
+    return res.status(500).json({ error: 'Failed to generate syllabus download: ' + err.message });
+  }
 });
 
 // Create new course directly under any semester (Chairman / Office Staff / Admin)
@@ -1684,6 +1765,10 @@ router.post('/continuous-assessment/semesters', authenticateUser, requireAcademi
         c.electiveGroup || null,
         c.syllabusOutline || ''
       );
+
+      if (Array.isArray(c.outlineEntries) && c.outlineEntries.length > 0) {
+        insertOutlineEntries(cid, c.outlineEntries);
+      }
 
       // Check if a teacher was already assigned for this course in the Routine module
       resolveCourseTeacher(cid, c.courseCode, session.session_name);
