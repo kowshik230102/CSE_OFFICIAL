@@ -1,40 +1,55 @@
 {
-  "name": "cse_official",
+  "name": "pust-cse-academic-portal",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "server": "node server/index.js",
-    "client": "vite --port 3000",
-    "dev": "concurrently \"node server/index.js\" \"vite --port 3000\"",
-    "build": "vite build",
-    "start": "node server/index.js"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "private": true,
+  "description": "Department Academic Management & Teacher-Student Collaboration System - Dept. of CSE, PUST",
+  "license": "UNLICENSED",
   "type": "commonjs",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"node --watch server/index.js\" \"vite --config client/vite.config.mjs\"",
+    "build": "vite build --config client/vite.config.mjs",
+    "start": "node server/index.js",
+    "setup": "node scripts/setup.js",
+    "seed:demo": "node scripts/seed-demo.js",
+    "backup": "node scripts/backup.js",
+    "reset-admin": "node scripts/reset-admin.js",
+    "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\"",
+    "test:unit": "node --test \"tests/unit/*.test.js\"",
+    "test:integration": "node --test --test-concurrency=1 \"tests/integration/*.test.js\"",
+    "demo": "node scripts/start-demo.js",
+    "docs": "node scripts/gen-docs.js"
+  },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.0.3",
-    "cookie-parser": "^1.4.7",
-    "cors": "^2.8.6",
     "csv-parse": "^7.0.3",
-    "dotenv": "^18.0.5",
+    "exceljs": "^4.4.0",
     "express": "^5.2.1",
-    "jsonwebtoken": "^9.0.3",
-    "lucide-react": "^1.49.0",
-    "mongoose": "^9.10.3",
+    "helmet": "^8.1.0",
+    "mammoth": "^1.9.0",
     "multer": "^2.4.0",
+    "nodemailer": "^10.6.4",
+    "pdf-lib": "^1.17.1",
     "pdf-parse": "^2.4.5",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
-    "xlsx": "^0.18.5"
+    "pdfkit": "^0.17.0",
+    "web-push": "^3.6.7",
+    "word-extractor": "^1.0.4",
+    "zod": "^4.6.7"
+  },
+  "optionalDependencies": {
+    "tesseract.js": "^6.0.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.1.1",
     "concurrently": "^10.0.5",
-    "nodemon": "^3.1.14",
+    "lucide-react": "^1.49.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "react-router-dom": "^7.6.0",
     "vite": "^8.3.2"
   }
 }
